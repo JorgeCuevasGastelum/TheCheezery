@@ -6,38 +6,55 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import cuevas.jorge.thecheezery.data.CombosDAO
+import androidx.lifecycle.viewModelScope
+import cuevas.jorge.thecheezery.data.database.entity.ComboEntity
+import cuevas.jorge.thecheezery.data.database.entity.ProductComboEntity
+import cuevas.jorge.thecheezery.data.repository.CheezeryRepository
 import cuevas.jorge.thecheezery.domain.Combo
-import cuevas.jorge.thecheezery.domain.ComboWithProducts
-import cuevas.jorge.thecheezery.domain.ProductsCombo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
-class CombosViewModel(private val dao: CombosDAO, private val context: Context) : ViewModel() {
+class CombosViewModel(
+    private val repository: CheezeryRepository,
+    private val context: Context
+) : ViewModel() {
 
     var combosListState by mutableStateOf(value = listOf<Combo>())
-    var selectedComboWithProducts by mutableStateOf<ComboWithProducts?>(null)
 
     init {
-        getAllCombos()
-    }
-
-    fun saveCombo(combo: Combo, productIds: List<Int>) {
-        val newComboId = dao.insertCombo(combo)
-        if (newComboId != -1L) {
-            productIds.forEach { productId ->
-                dao.insertProductCombo(ProductsCombo(productId = productId, comboId = newComboId.toInt()))
+        viewModelScope.launch {
+            repository.getAllCombos().collect { entities ->
+                combosListState = entities.map { it.toCombo() }
             }
-            Toast.makeText(context, "Combo guardado", Toast.LENGTH_SHORT).show()
-            getAllCombos()
-        } else {
-            Toast.makeText(context, "Hubo un error al guardar el combo", Toast.LENGTH_SHORT).show()
         }
     }
 
-    fun getAllCombos() {
-        combosListState = dao.getAllCombos()
+    fun saveCombo(combo: Combo, productIds: List<Int>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val newComboId = repository.insertCombo(combo.toEntity())
+            if (newComboId != -1L) {
+                productIds.forEach { productId ->
+                    repository.insertProductCombo(
+                        ProductComboEntity(
+                            productId = productId,
+                            comboId = newComboId.toInt()
+                        )
+                    )
+                }
+                launch(Dispatchers.Main) {
+                    Toast.makeText(context, "Combo guardado", Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                launch(Dispatchers.Main) {
+                    Toast.makeText(context, "Hubo un error al guardar el combo", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
-    fun loadComboWithProducts(comboId: Int) {
-        selectedComboWithProducts = dao.getComboWithProducts(comboId)
-    }
+    // Mapper helpers
+
+    private fun ComboEntity.toCombo() = Combo(id, name, price)
+
+    private fun Combo.toEntity() = ComboEntity(id = id, name = name, price = price)
 }

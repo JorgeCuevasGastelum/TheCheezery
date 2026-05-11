@@ -10,9 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import cuevas.jorge.thecheezery.data.CombosDAO
-import cuevas.jorge.thecheezery.data.DatabaseHelper
-import cuevas.jorge.thecheezery.data.ProductDAO
+import cuevas.jorge.thecheezery.data.database.AppDatabase
+import cuevas.jorge.thecheezery.data.repository.CheezeryRepository
 import cuevas.jorge.thecheezery.screens.AddComboScreen
 import cuevas.jorge.thecheezery.screens.AddProductScreen
 import cuevas.jorge.thecheezery.screens.CombosScreen
@@ -27,11 +26,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val dbHelper = DatabaseHelper(this)
-        val productDAO = ProductDAO(dbHelper)
-        val combosDAO = CombosDAO(dbHelper)
-        val productsViewModel = ProductsViewModel(productDAO, this)
-        val combosViewModel = CombosViewModel(combosDAO, this)
+        val database = AppDatabase.getInstance(this)
+        val repository = CheezeryRepository(database)
+        val productsViewModel = ProductsViewModel(repository, this)
+        val combosViewModel = CombosViewModel(repository, this)
 
         enableEdgeToEdge()
         setContent {
